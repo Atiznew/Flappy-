@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Flappy Bird Pro Max</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary-color: #4CAF50; --accent-color: #FFD700; --bg-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); --panel-bg: rgba(0, 0, 0, 0.5); --text-color: #FFF; }
+        body { font-family: 'Press Start 2P', cursive; background: var(--bg-gradient); color: var(--text-color); margin: 0; padding: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; overflow: hidden; touch-action: none; }
+        
+        /* Editor Screen */
+        #editor-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100vh; padding: 20px; box-sizing: border-box; position: relative; z-index: 10; overflow-y: auto; }
+        .app-title { font-size: 1.8rem; color: var(--accent-color); text-shadow: 4px 4px 0 #000; margin-bottom: 20px; text-align: center; line-height: 1.5; }
+        .editor-panel { background-color: var(--panel-bg); border: 2px solid rgba(255, 255, 255, 0.3); border-radius: 20px; padding: 25px; width: 100%; max-width: 500px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 15px 35px rgba(0,0,0,0.2); }
+        .section-title { color: var(--primary-color); border-bottom: 2px solid rgba(76, 175, 80, 0.5); padding-bottom: 8px; margin-top: 15px; margin-bottom: 12px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; }
+        .section-title:first-child { margin-top: 0; }
+        .control-group { margin-bottom: 12px; }
+        label { display: block; font-size: 0.6rem; margin-bottom: 5px; color: #f0f0f0; text-shadow: 1px 1px 0 rgba(0,0,0,0.5); }
+        input[type="file"], input[type="range"], input[type="color"] { width: 100%; font-family: inherit; font-size: 0.6rem; color: #fff; }
+        input[type="file"]::file-selector-button { background-color: rgba(255, 255, 255, 0.1); color: var(--accent-color); border: 1px solid var(--accent-color); padding: 6px 12px; border-radius: 5px; cursor: pointer; font-family: inherit; margin-right: 10px; transition: background 0.2s; }
+        .action-buttons { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap;}
+        .btn { flex: 1; padding: 15px; border: none; border-radius: 10px; font-family: inherit; font-size: 0.8rem; cursor: pointer; text-transform: uppercase; box-shadow: 0 5px 0 rgba(0,0,0,0.3); transition: transform 0.1s, box-shadow 0.1s; min-width: 100px; }
+        .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,0.3); }
+        .btn-play { background: linear-gradient(to bottom, #4CAF50, #388E3C); color: #fff; font-weight: bold; flex-basis: 100%; }
+        .btn-smash { background: linear-gradient(to bottom, #E63946, #B22222); color: #fff; }
+        .btn-smash.active { background: linear-gradient(to bottom, #4CAF50, #388E3C); box-shadow: 0 0 15px #4CAF50; border: 2px solid #FFF; }
+        .btn-music { background: linear-gradient(to bottom, #9C27B0, #7B1FA2); color: #fff; }
+        .btn-revive { background: linear-gradient(to bottom, #FF9800, #F57C00); color: #fff; font-size: 0.7rem; margin-bottom: 10px; width: 100%; }
+        .btn-disabled { background: #555; color: #888; cursor: not-allowed; box-shadow: none; }
+
+        /* Game Screen */
+        #game-screen { display: none; width: 100vw; height: 100vh; position: fixed; top: 0; left: 0; background-color: #222; z-index: 100; }
+        #game-container { position: relative; width: 100%; height: 100%; overflow: hidden; background: linear-gradient(to bottom, #87CEEB 0%, #B2EBF2 100%); }
+        #gameCanvas { display: block; width: 100%; height: 100%; position: relative; z-index: 5; }
+        #backgroundVideo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; display: none; }
+        
+        /* Animations */
+        .shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake { 10%, 90% { transform: translate3d(-2px, 0, 0); } 20%, 80% { transform: translate3d(4px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-6px, 0, 0); } 40%, 60% { transform: translate3d(6px, 0, 0); } }
+
+        /* Fixed UI Positions */
+        #back-to-editor-btn { position: absolute; top: 15px; left: 15px; background: rgba(0,0,0,0.6); color: #fff; border: 2px solid #fff; padding: 8px 12px; font-family: inherit; font-size: 0.65rem; border-radius: 8px; cursor: pointer; z-index: 60; }
+        #total-coins { position: absolute; top: 15px; right: 15px; font-size: 0.7rem; color: #FFD700; z-index: 60; text-shadow: 1px 1px 0 #000; background: rgba(0,0,0,0.7); padding: 8px 12px; border-radius: 8px; border: 2px solid #FFD700; }
+        #smash-indicator { position: absolute; top: 60px; left: 15px; font-size: 0.6rem; color: #fff; z-index: 15; text-shadow: 0 0 3px #E63946; background: rgba(230, 57, 70, 0.9); padding: 6px 10px; border-radius: 5px; display: none; border: 2px solid #FFF; box-shadow: 0 0 10px #E63946; animation: pulse 1s infinite; }
+        #score-board { position: absolute; top: 15%; width: 100%; text-align: center; z-index: 10; pointer-events: none; }
+        #score { font-size: 4rem; font-weight: bold; color: #FFF; text-shadow: 4px 4px 0 #000; }
+        #best-score { font-size: 1rem; color: #FFD700; text-shadow: 2px 2px 0 #000; margin-top: 5px; }
+        
+        /* Popups */
+        #congrats-msg { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); text-align: center; z-index: 30; display: none; pointer-events: none; width: 100%; }
+        #congrats-text { font-size: 2rem; color: #FFD700; text-shadow: 0 0 10px #FF0000, 0 0 20px #000; animation: pulse 0.5s infinite alternate; }
+        #congrats-sub { font-size: 1.2rem; color: #FFF; margin-top: 10px; text-shadow: 2px 2px 0 #000; }
+        #toast { visibility: hidden; min-width: 250px; margin-left: -125px; background-color: #333; color: #fff; text-align: center; border-radius: 50px; padding: 16px; position: fixed; z-index: 200; left: 50%; bottom: 30px; font-size: 0.8rem; box-shadow: 0 4px 10px rgba(0,0,0,0.5); border: 2px solid #FFD700; }
+        #toast.show { visibility: visible; -webkit-animation: fadein 0.5s, fadeout 0.5s 2.5s; animation: fadein 0.5s, fadeout 0.5s 2.5s; }
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+        @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.1); } }
+        
+        .modal { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.9); padding: 20px; border-radius: 20px; border: 3px solid #FFF; text-align: center; z-index: 50; display: none; min-width: 280px; backdrop-filter: blur(5px); }
+        .modal h2 { color: var(--accent-color); margin-top: 0; font-size: 1.5rem; margin-bottom: 15px; }
+        .modal p { font-size: 0.9rem; margin-bottom: 20px; line-height: 1.5; color: #ddd; }
+    </style>
+</head>
+<body>
+    <div id="toast">Link Copied!</div>
+
+    <!-- Editor -->
+    <div id="editor-screen">
+        <div class="app-title">FLAPPY<br>PRO MAX</div>
+        <div class="editor-panel">
+            <div class="section-title">1. Character</div>
+            <div class="control-group"><label>Character Image:</label><input type="file" id="birdPhotoInput" accept="image/*"></div>
+            
+            <!-- Bird Size Slider -->
+            <div class="control-group">
+                <label>Bird Size (Small - Large):</label>
+                <input type="range" id="birdSizeSlider" min="20" max="60" value="34" step="2">
+            </div>
+
+            <div class="section-title">2. World</div>
+            <div class="control-group"><label>Background (Image/Video):</label><input type="file" id="bgMediaInput" accept="image/*,video/*"></div>
+            <div class="control-group"><label>Background Music:</label><input type="file" id="bgAudioInput" accept="audio/*"></div>
+            <div class="section-title">3. Settings</div>
+            <div class="control-group"><label>Game Speed (1-10):</label><input type="range" id="speedSlider" min="1" max="10" value="3.5" step="0.5"></div>
+            <div class="control-group"><label>Pillar Theme Color:</label><input type="color" id="pipeColorPicker" value="#73BF2E" style="height:35px; cursor:pointer; padding:0; border:none;"></div>
+            <!-- Pillar Image Input -->
+            <div class="control-group"><label>Pillar Texture/Image (Optional):</label><input type="file" id="pipeImageInput" accept="image/*"></div>
+            
+            <div class="action-buttons">
+                <button id="musicToggleBtn" class="btn btn-music">Music: ON</button>
+                <button id="smashModeButton" class="btn btn-smash">Destroy Pillar: OFF</button>
+                <button id="playGameBtn" class="btn btn-play">▶ PLAY GAME</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game -->
+    <div id="game-screen">
+        <div id="game-container">
+            <button id="back-to-editor-btn">⚙ SETTINGS</button>
+            <div id="total-coins">💰 Coins: 0</div>
+            <div id="smash-indicator">⚡ DESTROY MODE ON ⚡</div>
+            <video id="backgroundVideo" muted loop autoplay playsinline></video>
+            <audio id="backgroundAudioPlayer" loop></audio>
+            <canvas id="gameCanvas"></canvas>
+            <div id="score-board"><div id="score">0</div><div id="best-score">Best: 0</div></div>
+            <div id="congrats-msg"><div id="congrats-text">CONGRATULATIONS!</div><div id="congrats-sub">Score <span id="congrats-score-num">500</span> Reached!</div></div>
+            <div id="startModal" class="modal" style="display: block;"><h2>GET READY!</h2><p>Tap to Fly</p></div>
+            
+            <div id="gameOverModal" class="modal">
+                <h2>GAME OVER</h2>
+                <div id="finalScore" style="margin-bottom: 5px; font-size: 1.2rem;">Score: 0</div>
+                <div id="finalBestScore" style="margin-bottom: 15px; font-size: 0.8rem; color: #FFD700;">Best: 0</div>
+                <button id="reviveButton" class="btn btn-revive">USE 250 COINS TO REVIVE</button>
+                <div style="display:flex; gap:10px; margin-top:10px;">
+                    <button id="restartButton" class="btn btn-play">RETRY</button>
+                    <button id="quitButton" class="btn btn-smash">EXIT</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const editorScreen = document.getElementById('editor-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const playGameBtn = document.getElementById('playGameBtn');
+        const backToEditorBtn = document.getElementById('back-to-editor-btn');
+        const quitButton = document.getElementById('quitButton');
+        
+        const birdPhotoInput = document.getElementById('birdPhotoInput');
+        const birdSizeSlider = document.getElementById('birdSizeSlider');
+        const bgMediaInput = document.getElementById('bgMediaInput');
+        const bgAudioInput = document.getElementById('bgAudioInput');
+        const backgroundVideo = document.getElementById('backgroundVideo');
+        const backgroundAudioPlayer = document.getElementById('backgroundAudioPlayer');
+        const pipeImageInput = document.getElementById('pipeImageInput');
+
+        playGameBtn.addEventListener('click', () => { editorScreen.style.display = 'none'; gameScreen.style.display = 'flex'; resizeCanvas(); initAndStartGame(); });
+        function returnToEditor() { isGameRunning = false; if(backgroundAudioPlayer) backgroundAudioPlayer.pause(); gameScreen.style.display = 'none'; editorScreen.style.display = 'flex'; }
+        backToEditorBtn.addEventListener('click', returnToEditor);
+        quitButton.addEventListener('click', returnToEditor);
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resizeCanvas);
+
+        const scoreDisplay = document.getElementById('score');
+        const bestScoreDisplay = document.getElementById('best-score');
+        const gameOverModal = document.getElementById('gameOverModal');
+        const finalScoreDisplay = document.getElementById('finalScore');
+        const finalBestScoreDisplay = document.getElementById('finalBestScore');
+        const restartButton = document.getElementById('restartButton');
+        const startModal = document.getElementById('startModal');
+        const gameContainer = document.getElementById('game-container');
+        const congratsMsg = document.getElementById('congrats-msg');
+        const congratsScoreNum = document.getElementById('congrats-score-num');
+        const speedSlider = document.getElementById('speedSlider');
+        const pipeColorPicker = document.getElementById('pipeColorPicker');
+        const smashModeButton = document.getElementById('smashModeButton');
+        const totalCoinsDisplay = document.getElementById('total-coins');
+        const smashIndicator = document.getElementById('smash-indicator');
+        const musicToggleBtn = document.getElementById('musicToggleBtn');
+        const reviveButton = document.getElementById('reviveButton');
+        const toast = document.getElementById('toast');
+
+        let bird, pipes, bgAnimals, clouds, particles, groundX = 0, score, isGameOver, isGameRunning, isGameStarted;
+        let highScore = localStorage.getItem('flappyHighScore') || 0;
+        let totalCoins = parseInt(localStorage.getItem('flappyTotalCoins')) || 0; 
+        let userBirdImage = null;
+        let userPillarImage = null;
+        let isSmashMode = false;
+        let isMusicOn = true;
+        let gameSpeed = 3.5; 
+        let birdSize = 34;
+        let animationId;
+        let audioCtx;
+        let congratsShown = false; 
+        
+        bestScoreDisplay.textContent = "Best: " + highScore;
+        totalCoinsDisplay.textContent = "💰 Coins: " + totalCoins;
+
+        const GRAVITY = 0.4; const FLAP_STRENGTH = -7; const PIPE_WIDTH = 70; const PIPE_GAP = 190; const GROUND_HEIGHT = 80;
+        
+        // --- REAL FLAPPY BIRD SPACING LOGIC ---
+        function getPipeSpawnDistance() { 
+            // Distance should be roughly half screen width + some margin
+            // This ensures mostly 2 pillars are visible at a time
+            let dist = canvas.width * 0.55; 
+            return Math.max(dist, 220); 
+        }
+
+        class Particle {
+            constructor(x, y) {
+                this.x = x; this.y = y;
+                this.vx = (Math.random() - 0.5) * 15; this.vy = (Math.random() - 0.5) * 15;
+                this.size = Math.random() * 8 + 3; this.life = 1.0;
+                this.color = `hsl(${Math.random()*60}, 100%, 50%)`;
+            }
+            update() { this.x += this.vx; this.y += this.vy; this.life -= 0.03; }
+            draw() { ctx.globalAlpha = this.life; ctx.fillStyle = this.color; ctx.fillRect(this.x, this.y, this.size, this.size); ctx.globalAlpha = 1.0; }
+        }
+
+        class Cloud {
+            constructor() {
+                this.x = canvas.width + Math.random() * 200; this.y = Math.random() * (canvas.height / 2);
+                this.radius = 30 + Math.random() * 40; this.speed = (gameSpeed * 0.2) + Math.random() * 0.5; this.opacity = 0.4 + Math.random() * 0.4;
+            }
+            draw() {
+                ctx.save(); ctx.globalAlpha = this.opacity; ctx.fillStyle = '#FFFFFF';
+                ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.arc(this.x + this.radius * 0.8, this.y - this.radius * 0.5, this.radius * 0.9, 0, Math.PI * 2);
+                ctx.arc(this.x + this.radius * 1.5, this.y, this.radius * 0.8, 0, Math.PI * 2);
+                ctx.fill(); ctx.restore();
+            }
+            update() { this.x -= this.speed; }
+        }
+
+        class Bird {
+            constructor() { 
+                this.width = birdSize; 
+                this.height = birdSize; 
+                this.x = canvas.width * 0.2; 
+                this.y = canvas.height / 2; 
+                this.velocity = 0; 
+            }
+            draw() {
+                ctx.save(); ctx.translate(this.x + this.width/2, this.y + this.height/2);
+                let rotation = Math.min(Math.PI / 4, Math.max(-Math.PI / 4, (this.velocity * 0.1))); ctx.rotate(rotation);
+                let wingY = Math.sin(Date.now() / 80) * 4;
+                ctx.shadowBlur = 0;
+
+                if (userBirdImage) {
+                    ctx.fillStyle = '#FFD700'; ctx.beginPath(); 
+                    ctx.ellipse(-this.width*0.2, this.height*0.2 + wingY, this.width*0.3, this.height*0.2, -0.2, 0, Math.PI * 2); 
+                    ctx.fill();
+                    ctx.beginPath(); ctx.arc(0, 0, this.width/2, 0, Math.PI*2); ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 3; ctx.stroke(); ctx.closePath();
+                    ctx.beginPath(); ctx.arc(0, 0, this.width/2, 0, Math.PI*2); ctx.closePath(); ctx.clip(); 
+                    ctx.drawImage(userBirdImage, -this.width/2, -this.height/2, this.width, this.height);
+                } else {
+                    ctx.fillStyle = isSmashMode ? '#FF4500' : '#FFD700';
+                    ctx.beginPath(); ctx.ellipse(0, 0, this.width/2, this.height/2, 0, 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = '#FFF'; ctx.beginPath(); ctx.arc(this.width*0.2, -this.height*0.2, this.width*0.15, 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(this.width*0.25, -this.height*0.2, this.width*0.05, 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = '#E63946'; ctx.beginPath(); ctx.moveTo(this.width*0.25, 0); ctx.lineTo(this.width*0.6, this.height*0.2); ctx.lineTo(this.width*0.25, this.height*0.4); ctx.fill();
+                    ctx.fillStyle = '#F4A460'; ctx.beginPath(); ctx.ellipse(-this.width*0.2, 0 + wingY, this.width*0.25, this.height*0.2, 0.2, 0, Math.PI*2); ctx.fill();
+                    ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke();
+                } ctx.restore();
+            }
+            update() { 
+                this.velocity += GRAVITY; this.y += this.velocity; 
+                if (this.y + this.height >= canvas.height - GROUND_HEIGHT) { this.y = canvas.height - GROUND_HEIGHT - this.height; gameOver(); } 
+                if (this.y <= 0) { this.y = 0; gameOver(); } 
+            }
+            flap() { this.velocity = FLAP_STRENGTH; playFlapSound(); }
+        }
+
+        class Pipe {
+            constructor(xPos) {
+                this.x = xPos; this.width = PIPE_WIDTH; let minPipeLen = 80; let maxTopHeight = canvas.height - GROUND_HEIGHT - PIPE_GAP - minPipeLen;
+                this.topHeight = Math.floor(Math.random() * (maxTopHeight - minPipeLen + 1)) + minPipeLen; this.bottomY = this.topHeight + PIPE_GAP;
+                this.passed = false; this.type = Math.random() > 0.6 ? 'custom' : 'classic';
+            }
+            draw() {
+                if (userPillarImage) {
+                    const pattern = ctx.createPattern(userPillarImage, 'repeat');
+                    ctx.fillStyle = pattern;
+                    ctx.fillRect(this.x, 0, this.width, this.topHeight);
+                    ctx.fillRect(this.x - 4, this.topHeight - 25, this.width + 8, 25);
+                    let bottomPipeHeight = canvas.height - GROUND_HEIGHT - this.bottomY;
+                    ctx.fillRect(this.x, this.bottomY, this.width, bottomPipeHeight);
+                    ctx.fillRect(this.x - 4, this.bottomY, this.width + 8, 25);
+                    ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+                    ctx.strokeRect(this.x, 0, this.width, this.topHeight);
+                    ctx.strokeRect(this.x - 4, this.topHeight - 25, this.width + 8, 25);
+                    ctx.strokeRect(this.x, this.bottomY, this.width, bottomPipeHeight);
+                    ctx.strokeRect(this.x - 4, this.bottomY, this.width + 8, 25);
+                } else {
+                    let pColor = pipeColorPicker.value;
+                    let gradient = ctx.createLinearGradient(this.x, 0, this.x + this.width, 0);
+                    if(this.type === 'custom') {
+                        gradient.addColorStop(0, '#333'); gradient.addColorStop(0.2, pColor); gradient.addColorStop(0.5, '#fff'); gradient.addColorStop(0.8, pColor); gradient.addColorStop(1, '#333');
+                    } else {
+                        gradient.addColorStop(0, '#1B5E20'); gradient.addColorStop(0.2, '#4CAF50'); gradient.addColorStop(0.5, '#81C784'); gradient.addColorStop(0.8, '#4CAF50'); gradient.addColorStop(1, '#1B5E20');
+                    }
+                    ctx.fillStyle = gradient; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+                    ctx.fillRect(this.x, 0, this.width, this.topHeight); ctx.strokeRect(this.x, 0, this.width, this.topHeight);
+                    ctx.fillStyle='#222'; ctx.beginPath(); ctx.arc(this.x+10, this.topHeight-10, 3,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(this.x+this.width-10, this.topHeight-10, 3,0,Math.PI*2); ctx.fill();
+                    ctx.fillStyle = gradient; ctx.fillRect(this.x - 4, this.topHeight - 25, this.width + 8, 25); ctx.strokeRect(this.x - 4, this.topHeight - 25, this.width + 8, 25);
+                    let bottomPipeHeight = canvas.height - GROUND_HEIGHT - this.bottomY;
+                    ctx.fillStyle = gradient; ctx.fillRect(this.x, this.bottomY, this.width, bottomPipeHeight); ctx.strokeRect(this.x, this.bottomY, this.width, bottomPipeHeight);
+                    ctx.fillStyle='#222'; ctx.beginPath(); ctx.arc(this.x+10, this.bottomY+10, 3,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(this.x+this.width-10, this.bottomY+10, 3,0,Math.PI*2); ctx.fill();
+                    ctx.fillStyle = gradient; ctx.fillRect(this.x - 4, this.bottomY, this.width + 8, 25); ctx.strokeRect(this.x - 4, this.bottomY, this.width + 8, 25);
+                }
+            }
+            update() { this.x -= gameSpeed; }
+        }
+
+        const animals = ['🐘', '🦒', '🦁', '🐅', '🦓', '🦛'];
+        class BgAnimal {
+            constructor() {
+                this.x = canvas.width + Math.random() * 500; this.y = canvas.height - GROUND_HEIGHT - 50 - Math.random() * 100;
+                this.emoji = animals[Math.floor(Math.random() * animals.length)]; this.size = 40 + Math.random() * 40; this.speed = (gameSpeed * 0.5) + Math.random() * 0.5;
+            }
+            draw() { ctx.font = `${this.size}px Arial`; ctx.fillText(this.emoji, this.x, this.y); }
+            update() { this.x -= this.speed; }
+        }
+
+        function initAndStartGame() {
+            bird = new Bird(); pipes = []; bgAnimals = []; clouds = []; particles = []; score = 0; scoreDisplay.textContent = score; isGameOver = false; isGameStarted = false; isGameRunning = true; congratsMsg.style.display = 'none';
+            let startX = canvas.width + 100; pipes.push(new Pipe(startX)); bgAnimals.push(new BgAnimal()); for(let i=0; i<3; i++) clouds.push(new Cloud());
+            gameOverModal.style.display = 'none'; startModal.style.display = 'block';
+            if(isSmashMode) { smashIndicator.style.display = 'block'; } else { smashIndicator.style.display = 'none'; }
+            if(backgroundAudioPlayer.src) { backgroundAudioPlayer.currentTime = 0; backgroundAudioPlayer.pause(); }
+            if (backgroundVideo.src) { backgroundVideo.play().catch(e => {}); }
+            if (animationId) cancelAnimationFrame(animationId);
+            gameLoop();
+        }
+
+        function startGamePlay() {
+            if(isGameStarted) return; isGameStarted = true; startModal.style.display = 'none'; bird.flap();
+            if(isMusicOn && backgroundAudioPlayer.src) backgroundAudioPlayer.play().catch(e=>{});
+        }
+
+        function createExplosion(x, y) {
+            for(let i=0; i<20; i++) particles.push(new Particle(x, y));
+            gameContainer.classList.add('shake'); setTimeout(() => gameContainer.classList.remove('shake'), 300);
+        }
+
+        function update() {
+            if(!isGameStarted) {
+                bird.y = (canvas.height / 2) + Math.sin(Date.now() / 200) * 8; groundX -= gameSpeed; if (groundX <= -20) groundX = 0;
+                clouds.forEach((c, i) => { c.update(); if(c.x < -100) clouds.splice(i, 1); }); if (Math.random() < 0.01) clouds.push(new Cloud()); return;
+            }
+            bird.update();
+            particles.forEach((p, i) => { p.update(); if(p.life <= 0) particles.splice(i, 1); });
+            if (Math.random() < 0.01) clouds.push(new Cloud()); clouds.forEach((c, i) => { c.update(); if(c.x < -100) clouds.splice(i, 1); });
+            if (Math.random() < 0.005) bgAnimals.push(new BgAnimal()); bgAnimals.forEach((anim, index) => { anim.update(); if (anim.x < -100) bgAnimals.splice(index, 1); });
+            
+            if (pipes.length === 0 || canvas.width - pipes[pipes.length - 1].x >= getPipeSpawnDistance()) { pipes.push(new Pipe(canvas.width)); }
+            
+            for (let i = pipes.length - 1; i >= 0; i--) {
+                let p = pipes[i]; p.update();
+                if (bird.x + bird.width - 5 > p.x && bird.x + 5 < p.x + p.width && (bird.y + 5 < p.topHeight || bird.y + bird.height - 5 > p.bottomY)) { 
+                    if(isSmashMode) { createExplosion(p.x + p.width/2, bird.y); playSmashSound(); pipes.splice(i, 1); score++; scoreDisplay.textContent = score; continue; } else { gameOver(); } 
+                }
+                if (!p.passed && p.x + p.width < bird.x) { score++; scoreDisplay.textContent = score; p.passed = true; if (score > 0 && score % 500 === 0) showCongrats(score); }
+                if (p.x + p.width < 0) pipes.splice(i, 1);
+            }
+            groundX -= gameSpeed; if (groundX <= -20) groundX = 0;
+        }
+
+        function showCongrats(s) { congratsScoreNum.textContent = s; congratsMsg.style.display = 'block'; setTimeout(() => { congratsMsg.style.display = 'none'; }, 3000); }
+        function draw() { ctx.clearRect(0, 0, canvas.width, canvas.height); clouds.forEach(c => c.draw()); bgAnimals.forEach(anim => anim.draw()); pipes.forEach(p => p.draw()); particles.forEach(p => p.draw()); drawGround(); bird.draw(); }
+        
+        function drawGround() {
+            let gHeight = GROUND_HEIGHT; let y = canvas.height - gHeight;
+            ctx.fillStyle = '#3E2723'; ctx.fillRect(0, y + 30, canvas.width, gHeight);
+            ctx.fillStyle = '#795548'; ctx.fillRect(0, y + 10, canvas.width, 20);
+            ctx.fillStyle = '#5D4037'; for(let i = groundX; i < canvas.width; i += 40) { ctx.beginPath(); ctx.arc(i + 10, y + 20, 5, 0, Math.PI * 2); ctx.fill(); }
+            ctx.fillStyle = '#4CAF50'; ctx.fillRect(0, y, canvas.width, 10);
+            ctx.strokeStyle = '#2E7D32'; ctx.lineWidth = 2; ctx.beginPath(); for(let i = groundX; i < canvas.width; i += 15) { ctx.moveTo(i, y); ctx.lineTo(i - 3, y - 8); ctx.moveTo(i, y); ctx.lineTo(i + 3, y - 5); } ctx.stroke();
+            ctx.fillStyle = '#1B5E20'; ctx.fillRect(0, y, canvas.width, 2);
+        }
+
+        function gameLoop() { if(!isGameRunning) return; if (!isGameOver) { update(); draw(); animationId = requestAnimationFrame(gameLoop); } }
+        
+        function gameOver() { 
+            isGameOver = true; backgroundAudioPlayer.pause(); 
+            if (score > highScore) { highScore = score; localStorage.setItem('flappyHighScore', highScore); }
+            updateCoins(score); 
+            finalScoreDisplay.textContent = "Score: " + score; finalBestScoreDisplay.textContent = "Best: " + highScore; bestScoreDisplay.textContent = "Best: " + highScore; 
+            if(totalCoins >= 250) { reviveButton.classList.remove('btn-disabled'); reviveButton.disabled = false; reviveButton.textContent = "USE 250 COINS TO REVIVE"; } else { reviveButton.classList.add('btn-disabled'); reviveButton.disabled = true; reviveButton.textContent = "NEED 250 COINS TO REVIVE"; }
+            gameOverModal.style.display = 'block'; 
+        }
+
+        function updateCoins(amount) { totalCoins += amount; localStorage.setItem('flappyTotalCoins', totalCoins); totalCoinsDisplay.textContent = "💰 Coins: " + totalCoins; }
+
+        reviveButton.addEventListener('click', (e) => { e.stopPropagation(); if (totalCoins >= 250) { updateCoins(-250); isGameOver = false; gameOverModal.style.display = 'none'; bird.y = canvas.height / 2; bird.velocity = 0; pipes = pipes.filter(p => p.x > 200); if(isMusicOn && backgroundAudioPlayer.src) backgroundAudioPlayer.play().catch(e=>{}); gameLoop(); } });
+
+        function playFlapSound() { if (!isMusicOn) return; if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain(); osc.type = 'triangle'; osc.frequency.setValueAtTime(350, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.15); gain.gain.setValueAtTime(0.25, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15); osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.15); }
+        function playSmashSound() { if (!isMusicOn) return; if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain(); osc.type = 'sawtooth'; osc.frequency.setValueAtTime(100, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.2); gain.gain.setValueAtTime(0.3, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2); osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.2); }
+
+        birdPhotoInput.addEventListener('change', (e) => { const f = e.target.files[0]; if(f){ const r = new FileReader(); r.onload = (ev) => { const i = new Image(); i.onload = () => userBirdImage = i; i.src = ev.target.result; }; r.readAsDataURL(f); } });
+        pipeImageInput.addEventListener('change', (e) => { const f = e.target.files[0]; if(f){ const r = new FileReader(); r.onload = (ev) => { const i = new Image(); i.onload = () => userPillarImage = i; i.src = ev.target.result; }; r.readAsDataURL(f); } });
+        
+        bgMediaInput.addEventListener('change', (e) => {
+            const f = e.target.files[0];
+            if (f) {
+                const url = URL.createObjectURL(f);
+                if (f.type.startsWith('video/')) {
+                    gameContainer.style.backgroundImage = 'none'; backgroundVideo.src = url; backgroundVideo.style.display = 'block'; backgroundVideo.play().catch(e => console.log(e));
+                } else if (f.type.startsWith('image/')) {
+                    backgroundVideo.style.display = 'none'; backgroundVideo.pause(); gameContainer.style.backgroundImage = `url(${url})`; gameContainer.style.backgroundSize = 'cover';
+                }
+            }
+        });
+
+        bgAudioInput.addEventListener('change', (e) => { const f = e.target.files[0]; if(f) backgroundAudioPlayer.src = URL.createObjectURL(f); });
+        speedSlider.addEventListener('input', (e) => gameSpeed = parseFloat(e.target.value));
+        birdSizeSlider.addEventListener('input', (e) => { birdSize = parseInt(e.target.value); if(bird) { bird.width = birdSize; bird.height = birdSize; } });
+
+        smashModeButton.addEventListener('click', () => { isSmashMode = !isSmashMode; smashModeButton.textContent = isSmashMode ? "Destroy Pillar: ON" : "Destroy Pillar: OFF"; smashModeButton.style.backgroundColor = isSmashMode ? "#4CAF50" : "#E63946"; if(isSmashMode) smashModeButton.classList.add('active'); else smashModeButton.classList.remove('active'); });
+        musicToggleBtn.addEventListener('click', () => { isMusicOn = !isMusicOn; if(isMusicOn) { musicToggleBtn.textContent = "Music: ON"; musicToggleBtn.style.background = "linear-gradient(to bottom, #9C27B0, #7B1FA2)"; if(isGameRunning && isGameStarted && backgroundAudioPlayer.src) { backgroundAudioPlayer.play().catch(e=>{}); } } else { musicToggleBtn.textContent = "Music: OFF"; musicToggleBtn.style.background = "#555"; backgroundAudioPlayer.pause(); } });
+        
+        restartButton.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); initAndStartGame(); });
+        window.addEventListener('keydown', (e) => { if(e.code === 'Space') { if(gameScreen.style.display === 'flex' && !isGameOver) { if(!isGameStarted) startGamePlay(); else bird.flap(); } } });
+        gameContainer.addEventListener('touchstart', (e) => { if (e.target.tagName === 'BUTTON' || e.target.closest('button')) return; e.preventDefault(); if(!isGameOver) { if(!isGameStarted) startGamePlay(); else bird.flap(); } }, {passive: false});
+        gameContainer.addEventListener('mousedown', (e) => { if(e.target.tagName !== 'BUTTON' && !e.target.closest('button') && !isGameOver) { if(!isGameStarted) startGamePlay(); else bird.flap(); } });
+    </script>
+</body>
+</html>
